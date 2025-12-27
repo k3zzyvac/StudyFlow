@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudyFlow</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons and Fonts -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- PDF and Mermaid Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@^19.2.3",
+        "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+        "react/": "https://esm.sh/react@^19.2.3/",
+        "react-router-dom": "https://esm.sh/react-router-dom@^7.11.0",
+        "express": "https://esm.sh/express@^5.2.1",
+        "cors": "https://esm.sh/cors@^2.8.5",
+        "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
+        "path": "https://esm.sh/path@^0.12.7",
+        "url": "https://esm.sh/url@^0.11.4",
+        "youtube-transcript": "https://esm.sh/youtube-transcript@^1.2.1",
+        "dotenv": "https://esm.sh/dotenv@^17.2.3",
+        "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@^2.88.0",
+        "vite": "https://esm.sh/vite@^7.3.0",
+        "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2"
+      }
+    }
+    </script>
+
+    <style>
+      :root {
+        --bg-main: #09090b;
+        --bg-card: #18181b;
+        --border-color: #27272a;
+        --text-main: #f4f4f5;
+        --text-muted: #d4d4d8;
+        --accent-purple: #a855f7;
+        
+        /* Print-Safe Colors */
+        --ps-blue: #1e40af;
+        --ps-green: #065f46;
+        --ps-red: #991b1b;
+        --ps-gold: #92400e;
+      }
+      body {
+        background-color: var(--bg-main);
+        color: var(--text-main);
+        font-family: 'Inter', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden; 
+      }
+
+      /* AI Content Style System */
+      .editor-content { color: var(--text-main); line-height: 1.8; font-size: 16px; }
+      .editor-content h1 { font-size: 2.5em; border-bottom: 3px solid var(--accent-purple); padding-bottom: 0.5rem; margin-top: 1.5em; font-weight: 900; color: #fff; }
+      .editor-content h2 { font-size: 1.85em; color: #d8b4fe; margin-top: 1.25em; font-weight: 800; border-left: 5px solid var(--accent-purple); padding-left: 15px; }
+      .editor-content h3 { font-size: 1.45em; color: #fff; margin-top: 1.1em; font-weight: 800; }
+      .editor-content p { margin-bottom: 1.25em; font-weight: 400; color: var(--text-muted); }
+      .editor-content strong { color: #fff; font-weight: 800; }
+      
+      /* Special Blocks */
+      .summary-box { background: rgba(30, 64, 175, 0.1); border: 2px solid rgba(30, 64, 175, 0.3); border-left: 8px solid var(--ps-blue); padding: 1.5rem; border-radius: 12px; margin: 2rem 0; color: #bfdbfe; }
+      .tip { background: rgba(6, 95, 70, 0.1); border: 2px solid rgba(6, 95, 70, 0.3); border-left: 8px solid var(--ps-green); padding: 1rem 1.5rem; border-radius: 12px; margin: 1.5rem 0; color: #a7f3d0; }
+      .warning { background: rgba(153, 27, 27, 0.1); border: 2px solid rgba(153, 27, 27, 0.3); border-left: 8px solid var(--ps-red); padding: 1rem 1.5rem; border-radius: 12px; margin: 1.5rem 0; color: #fecaca; }
+      .quiz-box { background: #18181b; border: 2px solid #3f3f46; border-top: 8px solid var(--ps-gold); padding: 1.5rem; border-radius: 12px; margin: 2.5rem 0; }
+      
+      /* Table Styles */
+      .editor-content table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 1.5rem 0; border: 2px solid #3f3f46; border-radius: 12px; overflow: hidden; background: #121215; }
+      .editor-content th { background: #27272a; padding: 14px 16px; border-bottom: 2px solid #3f3f46; text-align: left; color: #fff; font-weight: 800; }
+      .editor-content td { padding: 14px 16px; border-bottom: 1px solid #27272a; color: var(--text-muted); }
+
+      /* PDF EXPORT MODE OPTIMIZATIONS */
+      .pdf-mode { background: #ffffff !important; color: #000000 !important; }
+      .pdf-mode * { border-color: #000000 !important; }
+      .pdf-mode .editor-content { color: #000000 !important; font-size: 14px !important; }
+      .pdf-mode .editor-content h1 { color: #000000 !important; border-bottom: 3px solid #000000 !important; page-break-after: avoid; }
+      .pdf-mode .editor-content h2, .pdf-mode .editor-content h3 { color: #000000 !important; border-left-color: #000000 !important; page-break-after: avoid; }
+      .pdf-mode .editor-content p, .pdf-mode .editor-content li { color: #111111 !important; }
+      .pdf-mode .editor-content strong { color: #000000 !important; font-weight: 900 !important; }
+      
+      .pdf-mode .summary-box, .pdf-mode .tip, .pdf-mode .warning, .pdf-mode .quiz-box { 
+        background: #f8f8f8 !important; 
+        color: #000 !important; 
+        border: 2px solid #000 !important; 
+        page-break-inside: avoid !important;
+      }
+      .pdf-mode .summary-box { border-left-width: 10px !important; }
+      .pdf-mode .tip { border-left-width: 10px !important; }
+      .pdf-mode .warning { border-left-width: 10px !important; }
+      .pdf-mode .quiz-box { border-top-width: 10px !important; }
+
+      .pdf-mode table { border: 2px solid #000 !important; background: #fff !important; page-break-inside: avoid !important; }
+      .pdf-mode th { background: #eee !important; color: #000 !important; font-weight: 900 !important; border-bottom: 2px solid #000 !important; }
+      .pdf-mode td { border-bottom: 1px solid #ddd !important; color: #000 !important; }
+
+      /* Prevent UI elements from appearing in PDF */
+      .pdf-mode .no-print { display: none !important; }
+
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: #3F3F46; border-radius: 3px; }
+
+      @keyframes fade-in-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+      .animate-fade-in-up { animation: fade-in-up 0.4s ease-out; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
