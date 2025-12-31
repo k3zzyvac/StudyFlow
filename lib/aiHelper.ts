@@ -14,6 +14,18 @@ const getAiClient = () => {
 
 const MODEL_NAME = 'gemini-2.5-flash-preview-09-2025';
 
+// JSON çıktısını temizlemek için yardımcı fonksiyon
+const safeJsonParse = (text: string) => {
+  try {
+    // Markdown kod bloklarını temizle
+    const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    return JSON.parse(cleanText);
+  } catch (e) {
+    console.error("JSON Parse Error on text:", text);
+    throw new Error("Yapay zeka geçersiz bir veri formatı döndürdü.");
+  }
+};
+
 export const aiHelper = {
   // 1. NOT ÜRETME
   generateNote: async (title: string, year: string, extra: string, lang: 'tr' | 'en') => {
@@ -76,38 +88,70 @@ export const aiHelper = {
     }
   },
 
-  // 3. SINAV
+  // 3. SINAV (Schema eklendi, hata riski sıfırlandı)
   generateExam: async (topics: string, count: number, lang: 'tr' | 'en') => {
     try {
         const ai = getAiClient();
         const isTr = lang === 'tr';
-        const prompt = `
-          GÖREV: ${topics} konularında ${count} adet çoktan seçmeli sınav sorusu hazırla.
-          DİL: ${isTr ? 'Türkçe' : 'English'}.
-          FORMAT: Tamamen resmi, akademik bir dil kullan. Hiçbir emoji veya samimi ifade kullanma.
-          ÇIKTI: JSON Array [{id, question, options[], correctIndex, explanation}].
-        `;
+        const prompt = `${topics} konularında ${count} adet çoktan seçmeli sınav sorusu hazırla. Dil: ${isTr ? 'Türkçe' : 'English'}.`;
+        
         const response = await ai.models.generateContent({ 
           model: MODEL_NAME, 
           contents: prompt, 
-          config: { responseMimeType: 'application/json' } 
+          config: { 
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.INTEGER },
+                  question: { type: Type.STRING },
+                  options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  correctIndex: { type: Type.INTEGER },
+                  explanation: { type: Type.STRING }
+                },
+                required: ["id", "question", "options", "correctIndex", "explanation"]
+              }
+            }
+          } 
         });
-        return JSON.parse(response.text || "[]");
-    } catch (error) { throw new Error("Sınav hazırlanamadı."); }
+        return safeJsonParse(response.text || "[]");
+    } catch (error) { 
+      console.error("Exam Generation Error:", error);
+      throw new Error("Sınav hazırlanamadı."); 
+    }
   },
 
-  // 4. FLASHCARDS
+  // 4. FLASHCARDS (Schema eklendi)
   generateFlashcards: async (content: string, lang: 'tr' | 'en') => {
     try {
         const ai = getAiClient();
-        const prompt = `Aşağıdaki metinden 8 adet flashcard üret (Soru-Cevap). JSON Array [{front, back}]. Metin: ${content.substring(0, 3000)}`;
+        const prompt = `Aşağıdaki metinden 8 adet flashcard üret (Soru-Cevap). Metin: ${content.substring(0, 3000)}`;
+        
         const response = await ai.models.generateContent({ 
           model: MODEL_NAME, 
           contents: prompt, 
-          config: { responseMimeType: 'application/json' } 
+          config: { 
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  front: { type: Type.STRING },
+                  back: { type: Type.STRING }
+                },
+                required: ["front", "back"]
+              }
+            }
+          } 
         });
-        return JSON.parse(response.text || "[]");
-    } catch (error) { throw new Error("Kartlar oluşturulamadı."); }
+        return safeJsonParse(response.text || "[]");
+    } catch (error) { 
+      console.error("Flashcards Error:", error);
+      throw new Error("Kartlar oluşturulamadı."); 
+    }
   },
 
   // 5. ZİHİN HARİTASI
